@@ -184,7 +184,10 @@ export function App() {
       const system = `You generate physics experiment specs as strict JSON only. No markdown.
 Schema:
 {"name":string,"description":string,"variables":[{"name":string,"label":string,"unit":string,"value":number,"min":number,"max":number,"step":number}],"equations":[{"name":string,"expr":string}],"outputs":[string]}
-Rules: variables are inputs. equations compute outputs in order and may reference variables and previous equation names. expr supports + - * / ^ parentheses and sqrt/sin/cos/tan/abs/log/exp/min/max/pow and pi,e. Keep it physically meaningful and simple. Use names compatible with venturi view when possible: A1,A2,v1,P1,rho produce v2,P2,const1,const2. Return JSON only.`;
+Rules: variables are inputs. equations compute outputs in order and may reference variables and previous equation names. expr supports + - * / ^ parentheses and sqrt/sin/cos/tan/abs/log/exp/min/max/pow and pi,e. Keep it physically meaningful and simple.
+If the experiment is fluid/venturi flow, use names A1,A2,v1,P1,rho and outputs v2,P2,const1,const2 for best visualization.
+For other experiments (e.g. Carnot engine), use clear names like T_hot,T_cold,Q_h,Q_c,W,efficiency and include meaningful equations/outputs.
+Return JSON only.`;
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
       const res = await fetch(url, {
         method: "POST",
@@ -206,7 +209,7 @@ Rules: variables are inputs. equations compute outputs in order and may referenc
       if (!parsed || !Array.isArray(parsed.variables) || !Array.isArray(parsed.equations)) throw new Error("Invalid spec shape");
       parsed.outputs = Array.isArray(parsed.outputs) ? parsed.outputs : parsed.equations.map((e) => e.name);
       setSpec(parsed);
-      setAiStatus("Experiment loaded. You can edit any variable/equation below.");
+      setAiStatus(`Loaded: ${parsed.name || "experiment"} (${parsed.variables.length} variables, ${parsed.equations.length} equations). You can edit any variable/equation below.`);
     } catch (e) {
       setAiStatus(e instanceof Error ? e.message : String(e));
     } finally {
@@ -266,7 +269,7 @@ Rules: variables are inputs. equations compute outputs in order and may referenc
               <button onClick={() => void generateWithAI()} disabled={aiBusy}>{aiBusy ? "Generating..." : "Generate experiment"}</button>
             </div>
             {aiStatus && <div className="meta" style={{ marginTop: 8, whiteSpace: "pre-wrap" }}>{aiStatus}</div>}
-            <div className="meta" style={{ marginTop: 8 }}>AI returns editable JSON spec (no code execution). Diagram is venturi-style and uses A1/A2/v1/P1/v2/P2 when present.</div>
+            <div className="meta" style={{ marginTop: 8 }}>AI returns editable JSON spec (no code execution). Visual is venturi-style (best when spec uses A1/A2/v1/P1/v2/P2); all variables/equations still compute and are editable for any experiment.</div>
           </section>
 
           <section className="panel">
