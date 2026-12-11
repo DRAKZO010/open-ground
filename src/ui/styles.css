@@ -79,3 +79,5 @@ input[readonly] { opacity: 0.7; }
   .main { grid-template-columns: 1fr; }
   .view { min-height: 50vh; }
 }
+.sim-canvas { width: 100%; height: 100%; display: block; }
+.note { color: #c9d5e3; font-size: 13px; line-height: 1.55; }
