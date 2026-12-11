@@ -29,7 +29,6 @@ function parseHex(hex: string): [number, number, number] {
 const STORAGE_KEY = "open-ground-experiment-spec-v1";
 const AI_KEY_STORAGE = "open-ground-ai-key";
 const AI_MODEL_STORAGE = "open-ground-ai-model";
-const AI_URL_STORAGE = "open-ground-ai-url";
 
 function loadSpec(): ExperimentSpec {
   try {
@@ -48,8 +47,7 @@ export function App() {
   const [running, setRunning] = useState(true);
   const [prompt, setPrompt] = useState("Bernoulli venturi pipe flow");
   const [apiKey, setApiKey] = useState(() => localStorage.getItem(AI_KEY_STORAGE) ?? "");
-  const [model, setModel] = useState(() => localStorage.getItem(AI_MODEL_STORAGE) ?? "gpt-4o-mini");
-  const [apiUrl, setApiUrl] = useState(() => localStorage.getItem(AI_URL_STORAGE) ?? "https://api.openai.com/v1/chat/completions");
+  const [model, setModel] = useState(() => localStorage.getItem(AI_MODEL_STORAGE) ?? "gemini-2.0-flash");
   const [aiStatus, setAiStatus] = useState<string | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -60,7 +58,6 @@ export function App() {
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(spec)); }, [spec]);
   useEffect(() => { localStorage.setItem(AI_KEY_STORAGE, apiKey); }, [apiKey]);
   useEffect(() => { localStorage.setItem(AI_MODEL_STORAGE, model); }, [model]);
-  useEffect(() => { localStorage.setItem(AI_URL_STORAGE, apiUrl); }, [apiUrl]);
 
   const computed = useMemo(() => computeSpec(spec), [spec]);
   const scope = computed.scope;
@@ -176,32 +173,29 @@ export function App() {
 
   const generateWithAI = async () => {
     setAiStatus(null);
-    if (!apiKey.trim()) { setAiStatus("Enter an API key first (stored locally in your browser)."); return; }
+    if (!apiKey.trim()) { setAiStatus("Enter a Gemini API key first (stored locally in your browser)."); return; }
     setAiBusy(true);
     try {
       const system = `You generate physics experiment specs as strict JSON only. No markdown.
 Schema:
 {"name":string,"description":string,"variables":[{"name":string,"label":string,"unit":string,"value":number,"min":number,"max":number,"step":number}],"equations":[{"name":string,"expr":string}],"outputs":[string]}
 Rules: variables are inputs. equations compute outputs in order and may reference variables and previous equation names. expr supports + - * / ^ parentheses and sqrt/sin/cos/tan/abs/log/exp/min/max/pow and pi,e. Keep it physically meaningful and simple. Use names compatible with venturi view when possible: A1,A2,v1,P1,rho produce v2,P2,const1,const2. Return JSON only.`;
-      const res = await fetch(apiUrl, {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+      const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model,
-          temperature: 0.2,
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: `Create an experiment spec for: ${prompt}` },
-          ],
+          contents: [{ role: "user", parts: [{ text: `${system}\n\nCreate an experiment spec for: ${prompt}` }] }],
+          generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
         }),
       });
       if (!res.ok) {
         const txt = await res.text();
-        throw new Error(`API error ${res.status}: ${txt.slice(0, 300)}`);
+        throw new Error(`Gemini API error ${res.status}: ${txt.slice(0, 300)}`);
       }
-      const data = await res.json() as any;
-      const content = data?.choices?.[0]?.message?.content;
-      if (typeof content !== "string") throw new Error("No content in AI response");
+      const data = await res.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+      const content = data?.candidates?.[0]?.content?.parts?.map((p) => p?.text ?? "").join("");
+      if (!content || !content.trim()) throw new Error("No content in Gemini response");
       const jsonText = content.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim();
       const parsed = JSON.parse(jsonText) as ExperimentSpec;
       if (!parsed || !Array.isArray(parsed.variables) || !Array.isArray(parsed.equations)) throw new Error("Invalid spec shape");
@@ -250,14 +244,11 @@ Rules: variables are inputs. equations compute outputs in order and may referenc
             <label className="field"><span>Name/describe an experiment</span>
               <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Bernoulli venturi / projectile motion" />
             </label>
-            <label className="field"><span>OpenAI-compatible API URL</span>
-              <input value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
+            <label className="field"><span>Gemini model</span>
+              <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="gemini-2.0-flash" />
             </label>
-            <label className="field"><span>Model</span>
-              <input value={model} onChange={(e) => setModel(e.target.value)} />
-            </label>
-            <label className="field"><span>API key (stored locally in browser)</span>
-              <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-..." />
+            <label className="field"><span>Gemini API key (stored locally in browser)</span>
+              <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="AIza..." />
             </label>
             <div className="row buttons">
               <button onClick={() => void generateWithAI()} disabled={aiBusy}>{aiBusy ? "Generating..." : "Generate experiment"}</button>
