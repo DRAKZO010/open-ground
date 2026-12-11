@@ -49,8 +49,8 @@ export function App() {
   const [apiKey, setApiKey] = useState(() => localStorage.getItem(AI_KEY_STORAGE) ?? "");
   const [model, setModel] = useState(() => {
     const saved = localStorage.getItem(AI_MODEL_STORAGE);
-    if (saved && saved !== "gpt-4o-mini") return saved;
-    return "gemini-2.0-flash";
+    if (saved && saved !== "gpt-4o-mini" && saved !== "gemini-2.0-flash") return saved;
+    return "gemini-2.5-flash";
   });
   const [aiStatus, setAiStatus] = useState<string | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
@@ -249,11 +249,13 @@ Rules: variables are inputs. equations compute outputs in order and may referenc
               <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Bernoulli venturi / projectile motion" />
             </label>
             <label className="field"><span>Gemini model (free tier)</span>
-              <select value={model} onChange={(e) => setModel(e.target.value)}>
-                <option value="gemini-2.0-flash">gemini-2.0-flash (free tier)</option>
-                <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite (free tier)</option>
-                <option value="gemini-1.5-flash">gemini-1.5-flash (free tier)</option>
-              </select>
+              <input list="gemini-models" value={model} onChange={(e) => setModel(e.target.value)} placeholder="gemini-2.5-flash" />
+              <datalist id="gemini-models">
+                <option value="gemini-2.5-flash" />
+                <option value="gemini-2.5-flash-lite" />
+                <option value="gemini-2.0-flash-lite" />
+                <option value="gemini-1.5-flash" />
+              </datalist>
             </label>
             <label className="field"><span>Gemini API key (stored locally in browser)</span>
               <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="AIza..." />
